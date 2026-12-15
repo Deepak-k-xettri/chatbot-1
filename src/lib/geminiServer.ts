@@ -4,7 +4,7 @@ import type { ApiErrorInfo, HistoryTurn } from '../types/chat.js';
 const SYSTEM_INSTRUCTION =
   'You are NOVA AI, a clear, accurate, and thoughtful AI assistant. Format responses with clean Markdown when helpful, use fenced code blocks with language identifiers for code, and be concise yet thorough.';
 
-const DEFAULT_MODEL = 'gemini-4-hydrogen';
+const DEFAULT_MODEL = 'gemini-3.1-flash-lite';
 
 export function buildInteractionInput(messages: HistoryTurn[]) {
   if (messages.length === 1 && messages[0].role === 'user') {

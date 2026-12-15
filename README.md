@@ -5,7 +5,7 @@ A minimalist, production-grade AI chatbot built with React, TypeScript, Vite, pl
 ## Features
 
 - **Minimalist Dark-First Interface**: Default `#0B0D10` dark theme with subtle 1px hairline borders, responsive desktop/tablet/mobile layout, and a dark/light theme switcher.
-- **Multi-Turn Streaming Chat**: Real-time Server-Sent Events (SSE) streaming powered by the official `@google/genai` Interactions API (`gemini-4-hydrogen`) on the server.
+- **Multi-Turn Streaming Chat**: Real-time Server-Sent Events (SSE) streaming powered by the official `@google/genai` Interactions API (`gemini-3.1-flash-lite`) on the server.
 - **Rich Markdown & Syntax Highlighting**: GitHub-flavored Markdown rendering (`react-markdown` + `remark-gfm`) and syntax-highlighted code blocks (`highlight.js`) with one-click copy buttons.
 - **Conversation Management**: Collapsible sidebar, New Chat creation, persistent history, regenerate response, copy response, clear conversation, and delete confirmation dialogs.
 - **Supabase Auth & Database + Guest Mode**: Full user authentication and PostgreSQL persistence with Row Level Security (RLS), plus instant Guest chat mode stored locally in the browser when signing in is optional.
