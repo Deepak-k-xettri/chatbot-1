@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import {
+  ensureSupabaseConfigured,
+  isSupabaseConfigured as initialSupabaseConfigured,
+  supabase,
+} from '../lib/supabase';
 import type { UserProfile } from '../types/chat';
 
 const GUEST_USER: UserProfile = {
@@ -22,46 +26,65 @@ function mapSupabaseUser(user: { id: string; email?: string | null; user_metadat
 
 export function useAuth() {
   const [user, setUser] = useState<UserProfile>(GUEST_USER);
-  const [authLoading, setAuthLoading] = useState<boolean>(isSupabaseConfigured);
+  const [supabaseReady, setSupabaseReady] = useState<boolean>(initialSupabaseConfigured);
+  const [authLoading, setAuthLoading] = useState<boolean>(true);
 
   useEffect(() => {
-    if (!supabase) {
-      setAuthLoading(false);
-      return;
-    }
-
     let active = true;
+    let unsubscribe: (() => void) | undefined;
 
-    supabase.auth.getSession().then(({ data }) => {
+    ensureSupabaseConfigured().then((client) => {
       if (!active) return;
-      if (data.session?.user) {
-        setUser(mapSupabaseUser(data.session.user));
-      } else {
-        setUser(GUEST_USER);
-      }
-      setAuthLoading(false);
-    });
 
-    const { data: subscription } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!active) return;
-      if (session?.user) {
-        setUser(mapSupabaseUser(session.user));
-      } else {
-        setUser(GUEST_USER);
+      if (!client) {
+        setSupabaseReady(false);
+        setAuthLoading(false);
+        return;
       }
+
+      setSupabaseReady(true);
+
+      client.auth
+        .getSession()
+        .then(({ data }) => {
+          if (!active) return;
+          if (data.session?.user) {
+            setUser(mapSupabaseUser(data.session.user));
+          } else {
+            setUser(GUEST_USER);
+          }
+          setAuthLoading(false);
+        })
+        .catch(() => {
+          if (!active) return;
+          setUser(GUEST_USER);
+          setAuthLoading(false);
+        });
+
+      const { data: subscription } = client.auth.onAuthStateChange((_event, session) => {
+        if (!active) return;
+        if (session?.user) {
+          setUser(mapSupabaseUser(session.user));
+        } else {
+          setUser(GUEST_USER);
+        }
+      });
+
+      unsubscribe = () => subscription.subscription.unsubscribe();
     });
 
     return () => {
       active = false;
-      subscription.subscription.unsubscribe();
+      unsubscribe?.();
     };
   }, []);
 
   const signIn = useCallback(async (email: string, password: string) => {
-    if (!supabase) {
+    const client = supabase ?? (await ensureSupabaseConfigured());
+    if (!client) {
       throw new Error('Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to enable accounts.');
     }
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    const { data, error } = await client.auth.signInWithPassword({ email, password });
     if (error) throw new Error(error.message);
     if (data.user) {
       setUser(mapSupabaseUser(data.user));
@@ -69,10 +92,11 @@ export function useAuth() {
   }, []);
 
   const signUp = useCallback(async (email: string, password: string, fullName?: string) => {
-    if (!supabase) {
+    const client = supabase ?? (await ensureSupabaseConfigured());
+    if (!client) {
       throw new Error('Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to enable accounts.');
     }
-    const { data, error } = await supabase.auth.signUp({
+    const { data, error } = await client.auth.signUp({
       email,
       password,
       options: fullName?.trim() ? { data: { full_name: fullName.trim() } } : undefined,
@@ -84,11 +108,12 @@ export function useAuth() {
   }, []);
 
   const signOut = useCallback(async () => {
-    if (!supabase) {
+    const client = supabase;
+    if (!client) {
       setUser(GUEST_USER);
       return;
     }
-    const { error } = await supabase.auth.signOut();
+    const { error } = await client.auth.signOut();
     if (error) throw new Error(error.message);
     setUser(GUEST_USER);
   }, []);
@@ -96,7 +121,7 @@ export function useAuth() {
   return {
     user,
     authLoading,
-    isSupabaseConfigured,
+    isSupabaseConfigured: supabaseReady,
     signIn,
     signUp,
     signOut,

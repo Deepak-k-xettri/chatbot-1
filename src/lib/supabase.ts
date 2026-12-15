@@ -1,20 +1,59 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { normalizeSupabaseUrl } from './chatUtils';
 import type { ChatMessage, Conversation, MessageRole } from '../types/chat';
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.trim() || '';
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim() || '';
+const envSupabaseUrl = normalizeSupabaseUrl(import.meta.env.VITE_SUPABASE_URL || '');
+const envSupabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim() || '';
 
-export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
+function buildSupabaseClient(url: string, anonKey: string): SupabaseClient {
+  return createClient(url, anonKey, {
+    auth: {
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: true,
+    },
+  });
+}
 
-export const supabase: SupabaseClient | null = isSupabaseConfigured
-  ? createClient(supabaseUrl, supabaseAnonKey, {
-      auth: {
-        persistSession: true,
-        autoRefreshToken: true,
-        detectSessionInUrl: true,
-      },
-    })
+export let isSupabaseConfigured = Boolean(envSupabaseUrl && envSupabaseAnonKey);
+
+export let supabase: SupabaseClient | null = isSupabaseConfigured
+  ? buildSupabaseClient(envSupabaseUrl, envSupabaseAnonKey)
   : null;
+
+let pendingConfigPromise: Promise<SupabaseClient | null> | null = null;
+
+export async function ensureSupabaseConfigured(): Promise<SupabaseClient | null> {
+  if (supabase) {
+    return supabase;
+  }
+
+  if (!pendingConfigPromise) {
+    pendingConfigPromise = (async () => {
+      try {
+        const res = await fetch('/api/config', { cache: 'no-store' });
+        if (!res.ok) return null;
+        const data = (await res.json()) as {
+          supabaseUrl?: string;
+          supabaseAnonKey?: string;
+          configured?: boolean;
+        };
+        const url = normalizeSupabaseUrl(data.supabaseUrl || '');
+        const anonKey = data.supabaseAnonKey?.trim() || '';
+        if (url && anonKey) {
+          supabase = buildSupabaseClient(url, anonKey);
+          isSupabaseConfigured = true;
+          return supabase;
+        }
+      } catch {
+        // Fallback to Guest mode if /api/config is unreachable
+      }
+      return null;
+    })();
+  }
+
+  return pendingConfigPromise;
+}
 
 export async function dbFetchConversations(userId: string): Promise<Conversation[]> {
   if (!supabase) return [];

@@ -4,6 +4,7 @@ import {
   buildHistoryPayload,
   deriveConversationTitle,
   loadGuestConversations,
+  normalizeSupabaseUrl,
   parseSseLine,
   saveGuestConversations,
   sortConversationsByRecent,
@@ -79,4 +80,16 @@ test('guest storage roundtrip and sorting by updated_at', () => {
 
   const sorted = sortConversationsByRecent([convOlder, convNewer]);
   assert.equal(sorted[0].id, 'b');
+});
+
+test('normalizeSupabaseUrl extracts clean origin from duplicated or path-suffixed URLs', () => {
+  assert.equal(
+    normalizeSupabaseUrl('https://czixseylyjevcsivcxwc.supabase.co/rest/v1/https://czixseylyjevcsivcxwc.supabase.co'),
+    'https://czixseylyjevcsivcxwc.supabase.co'
+  );
+  assert.equal(
+    normalizeSupabaseUrl('  czixseylyjevcsivcxwc.supabase.co/auth/v1  '),
+    'https://czixseylyjevcsivcxwc.supabase.co'
+  );
+  assert.equal(normalizeSupabaseUrl(''), '');
 });

@@ -5,6 +5,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import chatHandler from './api/chat.js';
+import configHandler from './api/config.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -20,6 +21,10 @@ async function startServer() {
 
   app.post('/api/chat', async (req, res) => {
     await chatHandler(req, res);
+  });
+
+  app.get('/api/config', (req, res) => {
+    configHandler(req, res);
   });
 
   app.get('/api/health', (_req, res) => {
